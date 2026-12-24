@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
 const STOCKING_URL = './images/dkx/stocking.png';
-const NAILONG_URL = './images/dkx/nailong.png';
+const POP_PHOTO_URL = './images/dkx/pop-photo.jpg';
 const POP_DURATION = 0.75;
 const HOLD_DURATION = 4.2;
 const RETREAT_DURATION = 0.5;
 const STOCKING_SCALE = { x: 2.6, y: 3.2 };
-const BABY_SCALE = { x: 2.3, y: 2.3 };
+const POP_PHOTO_HEIGHT = 6.0;
+const POP_PHOTO_BRIGHTNESS = 1.55; // 场景后处理曝光约 0.92 会压暗，正向补偿
 
 const easeOutBack = (t) => {
   const c = 2.0;
@@ -17,7 +18,7 @@ const easeOutBack = (t) => {
 const _worldPos = new THREE.Vector3();
 
 /**
- * 圣诞袜彩蛋：树旁挂一只圣诞袜，点击后奶龙从袜口弹出，停留数秒后缩回。
+ * 圣诞袜彩蛋：树旁挂一只圣诞袜，点击后指定照片从袜口弹出，停留数秒后缩回。
  */
 export class StockingSurprise {
   constructor({ scene, canvas, camera, onPop }) {
@@ -46,6 +47,9 @@ export class StockingSurprise {
     this.baby.visible = false;
     this.baby.position.set(4.9, 3.05, 1.25);
     this.baby.scale.set(0.001, 0.001, 1);
+    this.baby.material.color.setScalar(POP_PHOTO_BRIGHTNESS);
+    this._popW = POP_PHOTO_HEIGHT * 0.72;
+    this._popH = POP_PHOTO_HEIGHT;
     this.group.add(this.stocking, this.baby);
 
     const loader = new THREE.TextureLoader();
@@ -53,12 +57,18 @@ export class StockingSurprise {
     if (typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
       Promise.all([
         this._loadTex(loader, STOCKING_URL),
-        this._loadTex(loader, NAILONG_URL),
+        this._loadTex(loader, POP_PHOTO_URL),
       ])
-        .then(([stockTex, babyTex]) => {
+        .then(([stockTex, popTex]) => {
           this.stocking.material.map = stockTex;
           this.stocking.scale.set(STOCKING_SCALE.x, STOCKING_SCALE.y, 1);
-          this.baby.material.map = babyTex;
+          this.baby.material.map = popTex;
+          // 按弹出图片的实际宽高比设置精灵尺寸，避免拉伸变形
+          const img = popTex.image;
+          const aspect = img && img.width ? img.width / img.height : 0.72;
+          this._popW = POP_PHOTO_HEIGHT * aspect;
+          this._popH = POP_PHOTO_HEIGHT;
+          this.baby.scale.set(this._popW, this._popH, 1);
           this.ready = true;
           this._syncVisibility(true);
         })
@@ -187,8 +197,8 @@ export class StockingSurprise {
       this.baby.material.opacity = Math.min(1, k * 1.6);
       this.baby.position.y = mouthY + e * rise;
       this.baby.position.x = this.stocking.position.x + Math.sin(elapsed * 5) * 0.05 * (1 - k);
-      const s = BABY_SCALE.x * Math.min(1, k * 1.2);
-      this.baby.scale.set(s, s * (BABY_SCALE.y / BABY_SCALE.x), 1);
+      const s = this._popW * Math.min(1, k * 1.2);
+      this.baby.scale.set(s, s * this._popH / this._popW, 1);
       if (k >= 1) {
         this.state = 'hold';
         this.animT = 0;
@@ -207,8 +217,8 @@ export class StockingSurprise {
       const e = 1 - (1 - k) * (1 - k);
       this.baby.material.opacity = 1 - k;
       this.baby.position.y = mouthY + rise * (1 - e);
-      const s = BABY_SCALE.x * (1 - k * 0.9);
-      this.baby.scale.set(s, s, 1);
+      const s = this._popW * (1 - k * 0.9);
+      this.baby.scale.set(s, s * this._popH / this._popW, 1);
       if (k >= 1) {
         this.baby.visible = false;
         this.state = 'idle';
