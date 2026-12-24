@@ -143,8 +143,9 @@ export class StockingSurprise {
     if (center.z < -1 || center.z > 1) return false;
 
     const corner = world.clone();
-    corner.x += STOCKING_SCALE.x / 2;
-    corner.y -= STOCKING_SCALE.y / 2;
+    // 用精灵当前实际尺寸（随视口自适应缩放），保证命中区与显示一致
+    corner.x += sprite.scale.x / 2;
+    corner.y -= sprite.scale.y / 2;
     const cornerNdc = corner.project(this.camera);
 
     const cx = rect.left + (center.x * 0.5 + 0.5) * rect.width;
@@ -174,6 +175,7 @@ export class StockingSurprise {
     if (!this.ready) return;
     this._syncVisibility(reveal);
     if (!this.group.visible) return;
+    this._layoutForViewport();
 
     // 出现时的缓入
     if (this.spawnT < 1) this.spawnT = Math.min(1, this.spawnT + dt / 0.6);
@@ -181,8 +183,8 @@ export class StockingSurprise {
     const sway = Math.sin(elapsed * 1.35 + this.swayPhase) * 0.055;
     this.stocking.material.rotation = sway;
     this.stocking.scale.set(
-      STOCKING_SCALE.x * spawn,
-      STOCKING_SCALE.y * spawn * (1 + Math.sin(elapsed * 2.1 + this.swayPhase) * 0.018),
+      STOCKING_SCALE.x * spawn * this._sf,
+      STOCKING_SCALE.y * spawn * this._sf * (1 + Math.sin(elapsed * 2.1 + this.swayPhase) * 0.018),
       1
     );
 
@@ -224,6 +226,23 @@ export class StockingSurprise {
         this.state = 'idle';
       }
     }
+  }
+
+  // 窄屏（手机竖屏）下相机横向视野变窄，把袜子往树方向收并按比例缩小，保证始终在画面内
+  _layoutForViewport() {
+    const a = this.camera.aspect || 1;
+    if (a >= 1.05) {
+      this.stocking.position.set(5.3, 2.15, 0.9);
+      this._sf = 1;
+      return;
+    }
+    const t = Math.min(1, Math.max(0, (a - 0.45) / (1.05 - 0.45)));
+    this.stocking.position.set(
+      5.3 - 2.2 * (1 - t),
+      2.15 + 0.6 * (1 - t),
+      0.9
+    );
+    this._sf = 1 - 0.38 * (1 - t);
   }
 
   _syncVisibility(reveal) {
