@@ -57,13 +57,10 @@ export class SoundEngine {
   }
 
   get isPlaying() {
-    return Boolean(
-      this.enabled &&
-      this.ctx &&
-      this.ctx.state === 'running' &&
-      !this.suspendedByPage &&
-      this._musicActive
-    );
+    if (!this.enabled || this.suspendedByPage) return false;
+    // 背景音乐走 <audio>，与 AudioContext 状态无关：以音频元素是否真正在播为准
+    if (this.musicAudio) return this._musicActive && !this.musicAudio.paused;
+    return Boolean(this.ctx && this.ctx.state === 'running' && this._musicActive);
   }
 
   get isPendingUnlock() {
@@ -362,9 +359,10 @@ export class SoundEngine {
   }
 
   // 背景音乐：循环播放《不奉陪》(华晨宇) 音频文件
+  // 不校验 AudioContext 状态：<audio> 播放只受浏览器自动播放策略约束
   startMusicPlayback() {
     this.stopMusicPlayback();
-    if (!this.enabled || !this.readyToPlay || this.suspendedByPage || !this.ctx || this.ctx.state !== 'running') return;
+    if (!this.enabled || !this.readyToPlay || this.suspendedByPage) return;
     if (typeof globalThis.Audio !== 'function') return;
 
     if (!this.musicAudio) {
@@ -531,7 +529,7 @@ export class SoundEngine {
     this.unlock({ fromGesture: false });
   }
 
-  async unlock({ fromGesture = true } = {}) {
+  async unlock({ fromGesture = false } = {}) {
     if (!this.enabled || this.suspendedByPage) return false;
     if (this.isPlaying) return true;
 
@@ -544,6 +542,11 @@ export class SoundEngine {
     const ctx = this.ensureAudio();
     if (isIOS && fromGesture && ctx && ctx.state !== 'running') {
       this._primeIOSAudio(ctx);
+    }
+    // 关键：在用户手势的同步阶段就发起 <audio> 播放。
+    // 之前放在 await ctx.resume() 之后，手机浏览器已丢失手势上下文，play() 会被拒绝，表现就是“没有音乐”。
+    if (fromGesture && this.readyToPlay && !this._musicActive) {
+      this.startMusicPlayback();
     }
     if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && typeof ctx.resume === 'function') {
       try {
