@@ -228,7 +228,9 @@ export class StockingSurprise {
     }
   }
 
-  // 窄屏（手机竖屏）下相机横向视野变窄，把袜子往树方向收并按比例缩小，保证始终在画面内
+  // 相机持续绕树自转，而竖屏手机横向视野只有约 ±11°：
+  // 袜子固定在离树轴 5.4 的位置上，旋转到侧面时会被挤到画面边缘甚至画外，看起来就像“没有袜子”。
+  // 因此窄屏下把袜子到树轴的距离收进视野内，任何旋转角度下都完整可见。
   _layoutForViewport() {
     const a = this.camera.aspect || 1;
     if (a >= 1.05) {
@@ -237,12 +239,14 @@ export class StockingSurprise {
       return;
     }
     const t = Math.min(1, Math.max(0, (a - 0.45) / (1.05 - 0.45)));
+    const radius = 2.3 + 3.08 * t; // 2.3（极窄竖屏）→ 5.38（接近横屏）
+    const azimuth = Math.atan2(0.9, 5.3); // 保持原方位角，仍在树的前方一侧
     this.stocking.position.set(
-      5.3 - 2.2 * (1 - t),
+      radius * Math.cos(azimuth),
       2.15 + 0.6 * (1 - t),
-      0.9
+      radius * Math.sin(azimuth)
     );
-    this._sf = 1 - 0.38 * (1 - t);
+    this._sf = 1 - 0.34 * (1 - t);
   }
 
   _syncVisibility(reveal) {
