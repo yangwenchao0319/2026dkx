@@ -49,8 +49,20 @@ function showFatalError(msg) {
 }
 
 async function start() {
-  // 默认静音：不在任何手势里自动解锁音频，只有点右上角音量按钮才播放音乐与音效
-  const sound = new SoundEngine({ deferStart: true, autoStartMusic: false });
+  const sound = new SoundEngine({ deferStart: true });
+  const tryUnlockAudio = (e) => {
+    if (e.target?.closest?.('#btn-sound, #btn-music-next')) return;
+    sound.unlock({ fromGesture: true });
+  };
+  for (const evt of ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'click', 'keydown']) {
+    window.addEventListener(evt, tryUnlockAudio, { capture: true, passive: true });
+  }
+  const unlockInWeChat = () => sound.unlock({ fromGesture: true });
+  if (typeof window.WeixinJSBridge?.invoke === 'function') {
+    window.WeixinJSBridge.invoke('getNetworkType', {}, unlockInWeChat);
+  } else {
+    document.addEventListener('WeixinJSBridgeReady', unlockInWeChat, { once: true });
+  }
   document.addEventListener('visibilitychange', () => sound.setPageHidden(document.hidden));
 
   if (sharedId !== null) {

@@ -29,8 +29,6 @@ export class SoundEngine {
     this.onChange = options.onChange || (() => {});
     this.enabled = true;
     this.readyToPlay = !options.deferStart;
-    // 是否允许自动开始播放（站点默认传 false：只有点音量按钮才出声）
-    this.autoStartMusic = options.autoStartMusic !== false;
     this.currentTrackIdx = 0;
     this.noteStep = 0;
     this.suspendedByPage = false;
@@ -523,7 +521,6 @@ export class SoundEngine {
   markSceneReady() {
     if (this.readyToPlay) return;
     this.readyToPlay = true;
-    if (!this.autoStartMusic) return; // 默认静音，等用户点击音量按钮
     if (!this.enabled || this.suspendedByPage) return;
     if (this.ctx?.state === 'running') {
       if (!this._musicActive) this.startMusicPlayback();
@@ -532,7 +529,7 @@ export class SoundEngine {
     this.unlock({ fromGesture: false });
   }
 
-  async unlock({ fromGesture = false, startMusic = this.autoStartMusic } = {}) {
+  async unlock({ fromGesture = false } = {}) {
     if (!this.enabled || this.suspendedByPage) return false;
     if (this.isPlaying) return true;
 
@@ -548,7 +545,7 @@ export class SoundEngine {
     }
     // 关键：在用户手势的同步阶段就发起 <audio> 播放。
     // 之前放在 await ctx.resume() 之后，手机浏览器已丢失手势上下文，play() 会被拒绝，表现就是“没有音乐”。
-    if (fromGesture && startMusic && this.readyToPlay && !this._musicActive) {
+    if (fromGesture && this.readyToPlay && !this._musicActive) {
       this.startMusicPlayback();
     }
     if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && typeof ctx.resume === 'function') {
@@ -559,7 +556,7 @@ export class SoundEngine {
       }
     }
     if (!this.enabled || this.suspendedByPage) return false;
-    if (startMusic && this.readyToPlay && ctx?.state === 'running' && !this._musicActive) {
+    if (this.readyToPlay && ctx?.state === 'running' && !this._musicActive) {
       this.startMusicPlayback();
     }
     this._emitChange();
@@ -577,7 +574,7 @@ export class SoundEngine {
         this.musicAudio.currentTime = 0;
       } catch {}
     }
-    await this.unlock({ fromGesture: true, startMusic: true });
+    await this.unlock({ fromGesture: true });
     if (this.enabled && this.ctx?.state === 'running' && !this._musicActive) {
       this.startMusicPlayback();
     }
@@ -595,8 +592,7 @@ export class SoundEngine {
 
     this.enabled = true;
     this.readyToPlay = true;
-    // 用户主动点击音量按钮：显式开启播放
-    await this.unlock({ fromGesture: true, startMusic: true });
+    await this.unlock({ fromGesture: true });
     return this.isPlaying;
   }
 

@@ -427,7 +427,7 @@ export class Controls {
 
   showAutoplayHint() {
     if (!this.sound?.isPendingUnlock) return;
-    this._showToast('音乐已关闭 · 点右上角音量按钮开启', 3600);
+    this._showToast('音乐已默认开启 · 点击任意处开始播放', 4200);
     this._autoplayHintActive = true;
   }
 
@@ -788,7 +788,7 @@ export class Controls {
   syncSoundUI() {
     const playing = Boolean(this.sound?.isPlaying);
     const pending = Boolean(this.sound?.isPendingUnlock);
-    const on = playing;
+    const on = playing || pending;
     const trackName = this.sound?.currentTrack?.name || '';
     if (this.btnSound) {
       this.btnSound.classList.toggle('active', playing);
@@ -796,9 +796,11 @@ export class Controls {
       this.btnSound.setAttribute('aria-pressed', String(on));
       this.btnSound.setAttribute(
         'aria-label',
-        playing ? '关闭音乐与音效' : '开启音乐与音效'
+        playing ? '关闭音乐与音效' : pending ? '音乐已默认开启，点击开始播放' : '开启音乐与音效'
       );
-      this.btnSound.title = `${playing ? '关闭' : '开启'}音乐与音效${trackName ? ` · ${trackName}` : ''} (M)`;
+      this.btnSound.title = pending
+        ? `音乐已默认开启，点击开始播放${trackName ? ` · ${trackName}` : ''} (M)`
+        : `${playing ? '关闭' : '开启'}音乐与音效${trackName ? ` · ${trackName}` : ''} (M)`;
     }
     if (playing && this._autoplayHintActive && this.hintEl?.classList.contains('is-toast')) {
       this._autoplayHintActive = false;
