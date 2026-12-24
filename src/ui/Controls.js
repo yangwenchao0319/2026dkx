@@ -15,6 +15,7 @@ const SEED_FLAG_KEY = 'galaxy_tree_photos_seeded';
 const SEED_VERSION = '4';
 const SEED_PHOTO_PATHS = Array.from({ length: 7 }, (_, i) => `./images/dkx/photo-${i + 1}.jpg`);
 const DEFAULT_GREETING = '丁可欣生蛋节快乐';
+const THEME_CYCLE_MS = 15000; // 主题自动轮换间隔
 
 const DEFAULT_BLESSING = {
   to: 'TO:DKX',
@@ -41,7 +42,6 @@ export class Controls {
     this.btnMode = document.getElementById('btn-mode');
     this.btnPhotoFireworks = document.getElementById('btn-photo-fireworks');
     this.modeLabel = document.getElementById('mode-label');
-    this.themeGroup = document.getElementById('theme-group');
     this.selectQuality = document.getElementById('select-quality');
     this.btnCam = document.getElementById('btn-cam');
     this.btnPhotos = document.getElementById('btn-photos');
@@ -105,12 +105,11 @@ export class Controls {
     this.blessing = sharedTree ? sharedTree.blessing : this._loadBlessing();
     this._preloadBlessingFonts(this.blessing);
 
-    this.themeButtons = new Map();
     this.editingGreeting = false;
     this.savedGreeting = (sharedTree ? sharedTree.greeting : localStorage.getItem(GREETING_STORAGE_KEY)) || DEFAULT_GREETING;
 
     this._initGreeting();
-    this._initThemeDots();
+    this._initThemeAutoCycle();
     this._initHintText();
     this._bindEvents();
     this.applyThemeUI(this.experience.themeId);
@@ -380,25 +379,16 @@ export class Controls {
     this.greetingEl.textContent = this.savedGreeting;
   }
 
-  _initThemeDots() {
-    this.themeGroup.innerHTML = '';
-    for (const id of THEME_ORDER) {
-      const theme = THEMES[id];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'theme-dot';
-      btn.style.background = theme.swatch;
-      btn.title = theme.name;
-      btn.setAttribute('aria-label', `切换${theme.name}主题`);
-      btn.dataset.themeId = id;
-      btn.addEventListener('click', () => {
-        this.experience.setTheme(id);
-        this.applyThemeUI(id);
-        this.sound?.playSfx('theme');
-      });
-      this.themeGroup.appendChild(btn);
-      this.themeButtons.set(id, btn);
-    }
+  // 主题配色改为自动轮换：每隔一段时间平滑过渡到下一套配色，无需手动选择
+  _initThemeAutoCycle() {
+    if (this.shared) return; // 分享页保留分享者选定的配色
+    let idx = Math.max(0, THEME_ORDER.indexOf(this.experience.themeId));
+    this._themeTimer = window.setInterval(() => {
+      idx = (idx + 1) % THEME_ORDER.length;
+      const id = THEME_ORDER[idx];
+      this.experience.setTheme(id);
+      this.applyThemeUI(id);
+    }, THEME_CYCLE_MS);
   }
 
   _initHintText() {
@@ -459,10 +449,6 @@ export class Controls {
     root.setProperty('--accent-soft', theme.accentSoft);
     root.setProperty('--greeting-color', theme.textColor);
     root.setProperty('--greeting-shadow', theme.textShadow);
-
-    for (const [id, btn] of this.themeButtons) {
-      btn.classList.toggle('active', id === themeId);
-    }
   }
 
   syncRotateUI() {

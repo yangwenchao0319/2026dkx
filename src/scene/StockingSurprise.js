@@ -55,13 +55,17 @@ export class StockingSurprise {
     const loader = new THREE.TextureLoader();
     // 测试等无 DOM 环境下跳过贴图载入
     if (typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
-      Promise.all([
-        this._loadTex(loader, STOCKING_URL),
-        this._loadTex(loader, POP_PHOTO_URL),
-      ])
-        .then(([stockTex, popTex]) => {
+      // 两张贴图独立载入：手机网络抖动时弹出照片失败也不能连带袜子一起消失
+      this._loadTex(loader, STOCKING_URL)
+        .then((stockTex) => {
           this.stocking.material.map = stockTex;
           this.stocking.scale.set(STOCKING_SCALE.x, STOCKING_SCALE.y, 1);
+          this.ready = true;
+        })
+        .catch((err) => console.warn('圣诞袜贴图载入失败:', err));
+
+      this._loadTex(loader, POP_PHOTO_URL)
+        .then((popTex) => {
           this.baby.material.map = popTex;
           // 按弹出图片的实际宽高比设置精灵尺寸，避免拉伸变形
           const img = popTex.image;
@@ -69,10 +73,8 @@ export class StockingSurprise {
           this._popW = POP_PHOTO_HEIGHT * aspect;
           this._popH = POP_PHOTO_HEIGHT;
           this.baby.scale.set(this._popW, this._popH, 1);
-          this.ready = true;
-          this._syncVisibility(true);
         })
-        .catch((err) => console.warn('圣诞袜素材载入失败:', err));
+        .catch((err) => console.warn('圣诞袜照片贴图载入失败:', err));
     }
 
     this._interactive = Boolean(canvas && typeof canvas.addEventListener === 'function');
@@ -228,25 +230,27 @@ export class StockingSurprise {
     }
   }
 
-  // 相机持续绕树自转，而竖屏手机横向视野只有约 ±11°：
-  // 袜子固定在离树轴 5.4 的位置上，旋转到侧面时会被挤到画面边缘甚至画外，看起来就像“没有袜子”。
-  // 因此窄屏下把袜子到树轴的距离收进视野内，任何旋转角度下都完整可见。
+  // 相机持续绕树自转，竖屏手机横向视野只有约 ±11°：
+  // 世界坐标里的袜子会被转到画面边缘甚至画外，看起来就像“没有袜子”。
+  // 因此窄屏下按相机当前朝向把袜子钉在树旁的固定屏幕位置，任何旋转角度下都完整可见、可点。
   _layoutForViewport() {
-    const a = this.camera.aspect || 1;
+    const cam = this.camera;
+    const a = cam.aspect || 1;
     if (a >= 1.05) {
       this.stocking.position.set(5.3, 2.15, 0.9);
       this._sf = 1;
+      this.baby.position.z = this.stocking.position.z;
       return;
     }
-    const t = Math.min(1, Math.max(0, (a - 0.45) / (1.05 - 0.45)));
-    const radius = 2.3 + 3.08 * t; // 2.3（极窄竖屏）→ 5.38（接近横屏）
-    const azimuth = Math.atan2(0.9, 5.3); // 保持原方位角，仍在树的前方一侧
-    this.stocking.position.set(
-      radius * Math.cos(azimuth),
-      2.15 + 0.6 * (1 - t),
-      radius * Math.sin(azimuth)
-    );
-    this._sf = 1 - 0.34 * (1 - t);
+    cam.updateMatrixWorld();
+    const depth = 22;
+    const halfH = Math.tan((cam.fov * Math.PI) / 360) * depth;
+    this.stocking.position
+      .set(-0.62 * halfH * a, -0.26 * halfH, -depth)
+      .applyMatrix4(cam.matrixWorld);
+    this._sf = 0.62;
+    // 弹出照片跟随袜子的深度，否则钉在相机空间后照片会脱节跑到别处
+    this.baby.position.z = this.stocking.position.z;
   }
 
   _syncVisibility(reveal) {
