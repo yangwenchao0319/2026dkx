@@ -826,8 +826,8 @@ export class Experience {
     const cssH = Math.max(1, this.canvas.clientHeight || window.innerHeight);
 
     const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.medium;
-    let dpr = Math.min(window.devicePixelRatio || 1, this.mobile ? Math.min(1.2, preset.maxDpr) : preset.maxDpr);
-    let maxDim = this.mobile ? 960 : preset.maxDim;
+    let dpr = Math.min(window.devicePixelRatio || 1, this.mobile ? Math.min(1.6, preset.maxDpr) : preset.maxDpr);
+    let maxDim = this.mobile ? 1440 : preset.maxDim;
     if (this.gesturePerformanceMode) {
       dpr = Math.min(dpr, this.mobile ? 0.95 : 1.15);
       maxDim = Math.min(maxDim, this.mobile ? 760 : 1280);
