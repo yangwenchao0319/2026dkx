@@ -13,7 +13,7 @@ import {
 const GREETING_STORAGE_KEY = 'galaxy_tree_greeting';
 const SEED_FLAG_KEY = 'galaxy_tree_photos_seeded';
 const SEED_VERSION = '4';
-const SEED_PHOTO_PATHS = Array.from({ length: 7 }, (_, i) => `./images/dkx/photo-${i + 1}.jpg`);
+const SEED_PHOTO_PATHS = Array.from({ length: 7 }, (_, i) => `./images/dkx/photo-${i + 1}.jpg?v=2`);
 const DEFAULT_GREETING = '丁可欣生蛋节快乐';
 const THEME_CYCLE_MS = 15000; // 主题自动轮换间隔
 

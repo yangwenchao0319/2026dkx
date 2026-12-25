@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // 带版本号，避免手机浏览器/微信继续使用旧版本的彩蛋图片缓存
 const STOCKING_URL = './images/dkx/stocking.png?v=2';
-const POP_PHOTO_URL = './images/dkx/pop-photo.jpg?v=2';
+const POP_PHOTO_URL = './images/dkx/pop-photo.jpg?v=3';
 const POP_DURATION = 0.75;
 const HOLD_DURATION = 4.2;
 const RETREAT_DURATION = 0.5;
@@ -51,6 +51,7 @@ export class StockingSurprise {
     this.baby.material.color.setScalar(POP_PHOTO_BRIGHTNESS);
     this._popW = POP_PHOTO_HEIGHT * 0.72;
     this._popH = POP_PHOTO_HEIGHT;
+    this._popOffset = new THREE.Vector3(); // 窄屏下弹出照片向右让位的世界坐标偏移
     this.group.add(this.stocking, this.baby);
 
     const loader = new THREE.TextureLoader();
@@ -201,7 +202,7 @@ export class StockingSurprise {
       this.baby.visible = true;
       this.baby.material.opacity = Math.min(1, k * 1.6);
       this.baby.position.y = mouthY + e * rise;
-      this.baby.position.x = this.stocking.position.x + Math.sin(elapsed * 5) * 0.05 * (1 - k);
+      this.baby.position.x = this.stocking.position.x + this._popOffset.x * e + Math.sin(elapsed * 5) * 0.05 * (1 - k);
       const s = this._popW * Math.min(1, k * 1.2);
       this.baby.scale.set(s, s * this._popH / this._popW, 1);
       if (k >= 1) {
@@ -240,18 +241,25 @@ export class StockingSurprise {
     if (a >= 1.05) {
       this.stocking.position.set(5.3, 2.15, 0.9);
       this._sf = 1;
+      this._popOffset.set(0, 0, 0);
       this.baby.position.z = this.stocking.position.z;
       return;
     }
     cam.updateMatrixWorld();
     const depth = 22;
     const halfH = Math.tan((cam.fov * Math.PI) / 360) * depth;
+    const halfW = halfH * a;
     this.stocking.position
-      .set(-0.62 * halfH * a, -0.26 * halfH, -depth)
+      .set(-0.55 * halfW, -0.26 * halfH, -depth)
       .applyMatrix4(cam.matrixWorld);
     this._sf = 0.62;
+    // 照片是方图，弹在袜子正上方会超出左边界，所以弹出时沿屏幕右方向让位到画面中间
+    this._popOffset
+      .set(1, 0, 0)
+      .applyQuaternion(cam.quaternion)
+      .multiplyScalar(0.45 * halfW);
     // 弹出照片跟随袜子的深度，否则钉在相机空间后照片会脱节跑到别处
-    this.baby.position.z = this.stocking.position.z;
+    this.baby.position.z = this.stocking.position.z + this._popOffset.z;
   }
 
   _syncVisibility(reveal) {
