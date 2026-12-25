@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // 带版本号，避免手机浏览器/微信继续使用旧版本的彩蛋图片缓存
 const STOCKING_URL = './images/dkx/stocking.png?v=2';
-const POP_PHOTO_URL = './images/dkx/pop-photo.jpg?v=6';
+const POP_PHOTO_URL = './images/dkx/pop-photo.jpg?v=7';
 const POP_DURATION = 0.75;
 const HOLD_DURATION = 4.2;
 const RETREAT_DURATION = 0.5;
